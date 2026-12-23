@@ -13,11 +13,6 @@ type CreateImageOptions struct {
 	// Encoder quality for the lossy formats (jpeg, webp), 1-100. Defaults to 90.
 	// Ignored for png.
 	Quality *int `json:"quality,omitempty"`
-	// Save the file to your own S3-compatible bucket. Without it, Bannerify saves
-	// the file in its own storage and serves it from its CDN. Only the stored
-	// endpoints use this field, and the Scale and Enterprise plans include it.
-	// Other plans get the error code FORBIDDEN.
-	S3Config *S3Config `json:"s3Config,omitempty"`
 	// The values to change in the template, as an array of modifications. Each
 	// modification names a layer and sets one or more fields, and a layer without
 	// a modification keeps the values from the template. An object keyed by layer
@@ -37,17 +32,16 @@ type CreateStoredImageOptions struct {
 	// Encoder quality for the lossy formats (jpeg, webp), 1-100. Defaults to 90.
 	// Ignored for png.
 	Quality *int `json:"quality,omitempty"`
-	// Save the file to your own S3-compatible bucket. Without it, Bannerify saves
-	// the file in its own storage and serves it from its CDN. Only the stored
-	// endpoints use this field, and the Scale and Enterprise plans include it.
-	// Other plans get the error code FORBIDDEN.
-	S3Config *S3Config `json:"s3Config,omitempty"`
 	// The values to change in the template, as an array of modifications. Each
 	// modification names a layer and sets one or more fields, and a layer without
 	// a modification keeps the values from the template. An object keyed by layer
 	// name and a JSON string of either shape also work. See
 	// https://bannerify.co/docs/essentials/modifications.
 	Modifications []Modification `json:"modifications,omitempty"`
+	// Save the file to your own S3-compatible bucket. Without it, Bannerify saves
+	// the file in its own storage and serves it from its CDN. The Scale and
+	// Enterprise plans include it. Other plans get the error code FORBIDDEN.
+	S3Config *S3Config `json:"s3Config,omitempty"`
 }
 
 // CreateStoredImageResponse: The stored image.
@@ -152,9 +146,19 @@ type Modification struct {
 	// The name of the layer to change. The match is exact and case-sensitive, and
 	// a name that no layer has is ignored.
 	Name string `json:"name"`
-	// The text color of a text or link layer, for example #ff5733. Other layers
-	// ignore it.
+	// The color of a text, link, icon or star layer, for example #ff5733. Other
+	// layers ignore it.
 	Color *string `json:"color,omitempty"`
+	// The fill color of a frame, rectangle or oval layer, or of the box behind a
+	// text or link layer, for example #ff5733. It replaces a gradient or an image
+	// fill.
+	Background *string `json:"background,omitempty"`
+	// The font size of a text or link layer, in pixels. A layer whose text shrinks
+	// to fit starts from this size.
+	Size *float64 `json:"size,omitempty"`
+	// The icon of an icon layer: an Iconoir name such as CheckCircle, or a set and
+	// a name such as lucide:heart.
+	Icon *string `json:"icon,omitempty"`
 	// The URL of the image for an image layer. It must be a public PNG, JPEG,
 	// WebP, or SVG file.
 	Src *string `json:"src,omitempty"`
@@ -170,7 +174,7 @@ type Modification struct {
 	Qrcode *string `json:"qrcode,omitempty"`
 	// Show or hide the layer. It works on every layer type.
 	Visible *bool `json:"visible,omitempty"`
-	// The rating of a star layer. A value of 0 is ignored.
+	// The rating of a star layer. 0 shows no star.
 	Star *float32 `json:"star,omitempty"`
 	// The rows of a data layer. A table takes row objects keyed by the column
 	// names, a chart takes { label, value } points or { name, data } series, and a

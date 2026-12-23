@@ -28,9 +28,6 @@ func (c *Client) CreateImage(ctx context.Context, templateID string, opts *Creat
 	if opts.Quality != nil {
 		body["quality"] = opts.Quality
 	}
-	if opts.S3Config != nil {
-		body["s3Config"] = opts.S3Config
-	}
 	if opts.Modifications != nil {
 		body["modifications"] = opts.Modifications
 	}
@@ -73,11 +70,11 @@ func (c *Client) CreateStoredImage(ctx context.Context, templateID string, opts 
 	if opts.Quality != nil {
 		body["quality"] = opts.Quality
 	}
-	if opts.S3Config != nil {
-		body["s3Config"] = opts.S3Config
-	}
 	if opts.Modifications != nil {
 		body["modifications"] = opts.Modifications
+	}
+	if opts.S3Config != nil {
+		body["s3Config"] = opts.S3Config
 	}
 	return decode[*CreateStoredImageResponse](c.send(ctx, http.MethodPost, "/templates/createStoredImage", nil, body))
 }
