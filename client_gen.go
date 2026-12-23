@@ -138,7 +138,7 @@ func (c *Client) GetVideo(ctx context.Context, id string) (*Video, error) {
 //
 // List the templates of the workspace that owns the API key. Add includeLayers
 // to get the layers of each template, with the names that modifications use.
-func (c *Client) ListTemplates(ctx context.Context, opts *ListTemplatesOptions) ([]any, error) {
+func (c *Client) ListTemplates(ctx context.Context, opts *ListTemplatesOptions) ([]ListTemplatesItem, error) {
 	if opts == nil {
 		opts = &ListTemplatesOptions{}
 	}
@@ -149,5 +149,5 @@ func (c *Client) ListTemplates(ctx context.Context, opts *ListTemplatesOptions) 
 	if opts.EmbedUserID != "" {
 		query.Set("embedUserId", opts.EmbedUserID)
 	}
-	return decode[[]any](c.send(ctx, http.MethodGet, "/templates", query, nil))
+	return decode[[]ListTemplatesItem](c.send(ctx, http.MethodGet, "/templates", query, nil))
 }

@@ -112,6 +112,30 @@ type GetTemplateResponseLayer struct {
 	IsField bool `json:"isField"`
 }
 
+type ListTemplatesItem struct {
+	// The name of the template
+	Name string `json:"name"`
+	// The id of the template
+	ID string `json:"id"`
+	// The layers of the template
+	Layers []ListTemplatesItemLayer `json:"layers,omitempty"`
+}
+
+type ListTemplatesItemLayer struct {
+	// The id of the layer
+	ID string `json:"id"`
+	// The name of the layer
+	Name string `json:"name"`
+	// The type of the layer
+	Type string `json:"type"`
+	// The modification field that fits the layer: text for a text layer, src for
+	// an image layer, and null for any other type.
+	SuggestInput *string `json:"suggestInput"`
+	// Whether the layer is meant to change from one render to the next. See the
+	// layers of GET /v1/templates/{id}.
+	IsField bool `json:"isField"`
+}
+
 // ListTemplatesOptions are the optional values of ListTemplates.
 type ListTemplatesOptions struct {
 	// Set to true to include the layers of each template. A layer name is the
@@ -165,14 +189,6 @@ type Modification struct {
 	// a rating pill. The properties panel of the layer lists its fields. A key
 	// that the component does not have is ignored.
 	Values *map[string]any `json:"values,omitempty"`
-	// Deprecated: the API ignores this field.
-	Chart *map[string]*any `json:"chart,omitempty"`
-	// Deprecated: the API ignores this field.
-	HeightMode *ModificationHeightMode `json:"heightMode,omitempty"`
-	// Deprecated: the API ignores this field.
-	Theme *ModificationTheme `json:"theme,omitempty"`
-	// Deprecated: the API ignores this field.
-	WidthMode *ModificationWidthMode `json:"widthMode,omitempty"`
 }
 
 type S3Config struct {
