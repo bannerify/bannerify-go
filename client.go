@@ -23,7 +23,7 @@ import (
 
 const (
 	defaultBaseURL = "https://api.bannerify.co/v1"
-	userAgent      = "bannerify-go/0.1.0"
+	userAgent      = "bannerify-go/0.4.0"
 	docsURL        = "https://bannerify.co/docs"
 )
 

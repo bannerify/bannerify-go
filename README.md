@@ -268,32 +268,20 @@ client := bannerify.NewClient("your-api-key",
 func NewClient(apiKey string, opts ...Option) *Client
 ```
 
-### CreateImage
+### Methods of the API endpoints
 
-```go
-func (c *Client) CreateImage(ctx context.Context, templateID string, opts *CreateImageOptions) *Response
-```
-
-### CreatePDF
-
-```go
-func (c *Client) CreatePDF(ctx context.Context, templateID string, modifications []Modification) *Response
-```
-
-### CreateStoredImage, CreateStoredPDF
-
-```go
-func (c *Client) CreateStoredImage(ctx context.Context, templateID string, opts *CreateStoredImageOptions) (*CreateStoredImageResponse, error)
-func (c *Client) CreateStoredPDF(ctx context.Context, templateID string, opts *CreateStoredPDFOptions) (*CreateStoredPDFResponse, error)
-```
-
-### GetInfo, ListTemplates, GetTemplate
-
-```go
-func (c *Client) GetInfo(ctx context.Context) (*GetInfoResponse, error)
-func (c *Client) ListTemplates(ctx context.Context, opts *ListTemplatesOptions) ([]any, error)
-func (c *Client) GetTemplate(ctx context.Context, id string) (*GetTemplateResponse, error)
-```
+<!-- methods:start -->
+| Method | Description | Result |
+| --- | --- | --- |
+| `CreateImage(ctx context.Context, templateID string, opts *CreateImageOptions)` | Render a template as an image and return the image file in the response body. | `*Response` |
+| `CreatePDF(ctx context.Context, templateID string, modifications []Modification)` | Render a template as a PDF and return the PDF file in the response body. | `*Response` |
+| `CreateStoredImage(ctx context.Context, templateID string, opts *CreateStoredImageOptions)` | Render a template as an image, save the file, and return its URL. | `(*CreateStoredImageResponse, error)` |
+| `CreateStoredPDF(ctx context.Context, templateID string, opts *CreateStoredPDFOptions)` | Render a template as a PDF, save the file, and return its URL. | `(*CreateStoredPDFResponse, error)` |
+| `GetInfo(ctx context.Context)` | Return the id, name, and creation date of the workspace that owns the API key. | `(*GetInfoResponse, error)` |
+| `GetTemplate(ctx context.Context, id string)` | Return one template with its layers. | `(*GetTemplateResponse, error)` |
+| `GetVideo(ctx context.Context, id string)` | Beta. Read a video of `POST /v1/templates/renderVideo` by its id: its status, and its URL once it is done. | `(*Video, error)` |
+| `ListTemplates(ctx context.Context, opts *ListTemplatesOptions)` | List the templates of the workspace that owns the API key. | `([]ListTemplatesItem, error)` |
+<!-- methods:end -->
 
 ### RenderVideo
 
@@ -322,14 +310,6 @@ func (c *Client) CreateVideo(ctx context.Context, templateID string, modificatio
 ```
 
 Starts the video and returns its `ID` at once. `CreatedVideo.Status` is `queued`. The error is an `*ErrorResponse`.
-
-### GetVideo
-
-```go
-func (c *Client) GetVideo(ctx context.Context, id string) (*Video, error)
-```
-
-`Video.Status` is `queued`, `rendering`, `done` or `failed`. The error is an `*ErrorResponse`.
 
 ### GenerateImageSignedURL
 
@@ -391,7 +371,7 @@ for _, recipient := range recipients {
 
 ## Development
 
-`types_gen.go` and `client_gen.go` come from the OpenAPI spec of the API. Do not edit them: in the Bannerify repository, `bun run sdks:generate` writes them.
+`types_gen.go`, `client_gen.go`, `client_gen_test.go` and the method table above come from the OpenAPI spec of the API. Do not edit them: in the Bannerify repository, `bun run sdks:generate` writes them.
 
 ```bash
 # Run tests
