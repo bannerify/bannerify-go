@@ -35,7 +35,7 @@ func main() {
 
 	// Test 2: Generate signed URL
 	fmt.Print("Test 2: Generating signed URL... ")
-	signedURL, err := client.GenerateImageSignedURL(templateID, &bannerify.CreateImageOptions{
+	signedURL, err := client.GenerateImageSignedURL(templateID, &bannerify.ImageSignedURLOptions{
 		Modifications: []bannerify.Modification{
 			{Name: "title", Text: strPtr("Integration Test")},
 		},

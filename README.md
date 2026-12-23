@@ -157,7 +157,7 @@ table := bannerify.Modification{
 ### Generating Signed URLs
 
 ```go
-signedURL, err := client.GenerateImageSignedURL("tpl_xxxxxxxxx", &bannerify.CreateImageOptions{
+signedURL, err := client.GenerateImageSignedURL("tpl_xxxxxxxxx", &bannerify.ImageSignedURLOptions{
 	Modifications: []bannerify.Modification{
 		{Name: "title", Text: ptr("Dynamic Title")},
 	},
@@ -314,7 +314,7 @@ Starts the video and returns its `ID` at once. `CreatedVideo.Status` is `queued`
 ### GenerateImageSignedURL
 
 ```go
-func (c *Client) GenerateImageSignedURL(templateID string, opts *CreateImageOptions) (string, error)
+func (c *Client) GenerateImageSignedURL(templateID string, opts *ImageSignedURLOptions) (string, error)
 ```
 
 ### GenerateVideoSignedURL
@@ -356,7 +356,7 @@ for i, product := range products {
 recipients := []struct{ Name string }{{"Ada"}, {"Linus"}}
 
 for _, recipient := range recipients {
-	signedURL, err := client.GenerateImageSignedURL("tpl_email_header", &bannerify.CreateImageOptions{
+	signedURL, err := client.GenerateImageSignedURL("tpl_email_header", &bannerify.ImageSignedURLOptions{
 		Modifications: []bannerify.Modification{
 			{Name: "name", Text: ptr(fmt.Sprintf("Hi, %s!", recipient.Name))},
 		},

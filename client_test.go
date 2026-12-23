@@ -27,6 +27,9 @@ type signedURLVectors struct {
 		Name          string `json:"name"`
 		TemplateID    string `json:"templateId"`
 		Format        string `json:"format"`
+		Quality       *int   `json:"quality"`
+		Frame         *int   `json:"frame"`
+		NoCache       bool   `json:"nocache"`
 		Modifications []struct {
 			Name string `json:"name"`
 			Text string `json:"text"`
@@ -104,7 +107,12 @@ func TestGenerateImageSignedURLMatchesGoldenURLs(t *testing.T) {
 	client := NewClient(vectors.APIKey, WithBaseURL(vectors.BaseURL))
 
 	for _, golden := range vectors.Golden {
-		opts := &CreateImageOptions{Format: golden.Format}
+		opts := &ImageSignedURLOptions{
+			Format:  golden.Format,
+			Quality: golden.Quality,
+			Frame:   golden.Frame,
+			NoCache: golden.NoCache,
+		}
 		for _, modification := range golden.Modifications {
 			text := modification.Text
 			opts.Modifications = append(opts.Modifications, Modification{Name: modification.Name, Text: &text})
@@ -154,7 +162,7 @@ func TestGenerateImageSignedURLSignsTheSortedQuery(t *testing.T) {
 	client := NewClient("test-key", WithBaseURL("https://api.example.test/v1"))
 	text := "A*B~C"
 
-	signedURL, err := client.GenerateImageSignedURL("tpl_x", &CreateImageOptions{
+	signedURL, err := client.GenerateImageSignedURL("tpl_x", &ImageSignedURLOptions{
 		Format:        "jpeg",
 		Modifications: []Modification{{Name: "title", Text: &text}},
 	})
@@ -184,7 +192,7 @@ func TestGenerateImageSignedURLSignsTheSortedQuery(t *testing.T) {
 func TestGenerateImageSignedURLRejectsAnUnsupportedFormat(t *testing.T) {
 	client := NewClient("test-key")
 
-	if _, err := client.GenerateImageSignedURL("tpl_x", &CreateImageOptions{Format: "gif"}); err == nil {
+	if _, err := client.GenerateImageSignedURL("tpl_x", &ImageSignedURLOptions{Format: "gif"}); err == nil {
 		t.Fatal("expected an error for the gif format")
 	}
 }
@@ -637,7 +645,7 @@ func TestModificationSendsTableColumnsAsColumns(t *testing.T) {
 }
 
 func TestGenerateImageSignedURLSendsTheQuality(t *testing.T) {
-	signedURL, err := NewClient("test-key").GenerateImageSignedURL("tpl_x", &CreateImageOptions{Quality: ptr(80)})
+	signedURL, err := NewClient("test-key").GenerateImageSignedURL("tpl_x", &ImageSignedURLOptions{Quality: ptr(80)})
 	if err != nil || queryPair(signedURL, "quality") != "quality=80" {
 		t.Errorf("url = %s, err = %v", signedURL, err)
 	}

@@ -24,7 +24,7 @@ import (
 
 const (
 	defaultBaseURL = "https://api.bannerify.co/v1"
-	userAgent      = "bannerify-go/0.4.0"
+	userAgent      = "bannerify-go/0.5.0"
 	docsURL        = "https://bannerify.co/docs"
 )
 
@@ -99,12 +99,24 @@ func (e *ErrorResponse) Error() string {
 	return fmt.Sprintf("%s: %s (request %s)", e.Code, e.Message, e.RequestID)
 }
 
+// ImageSignedURLOptions are the options of GenerateImageSignedURL.
+type ImageSignedURLOptions struct {
+	Modifications []Modification
+	// Format is "png" (the default), "jpeg" or "webp".
+	Format string
+	// Quality is the encoder quality of jpeg and webp, from 1 to 100.
+	Quality *int
+	// Frame is, for a video template, the frame of the video to draw, from 0.
+	Frame *int
+	// NoCache renders the image again at every request.
+	NoCache bool
+}
+
 // GenerateImageSignedURL generates a signed URL for on-demand image generation,
-// without a request. It does not send S3Config, which only the stored endpoints
-// use.
-func (c *Client) GenerateImageSignedURL(templateID string, opts *CreateImageOptions) (string, error) {
+// without a request.
+func (c *Client) GenerateImageSignedURL(templateID string, opts *ImageSignedURLOptions) (string, error) {
 	if opts == nil {
-		opts = &CreateImageOptions{}
+		opts = &ImageSignedURLOptions{}
 	}
 
 	params := map[string]string{}
@@ -118,6 +130,14 @@ func (c *Client) GenerateImageSignedURL(templateID string, opts *CreateImageOpti
 
 	if opts.Quality != nil {
 		params["quality"] = strconv.Itoa(*opts.Quality)
+	}
+
+	if opts.Frame != nil {
+		params["frame"] = strconv.Itoa(*opts.Frame)
+	}
+
+	if opts.NoCache {
+		params["nocache"] = "true"
 	}
 
 	if len(opts.Modifications) > 0 {
