@@ -99,6 +99,61 @@ if result.Error == nil {
 }
 ```
 
+### Storing Files
+
+`CreateStoredImage` and `CreateStoredPDF` save the file and return its public URL. The error is an `*ErrorResponse`.
+
+```go
+stored, err := client.CreateStoredImage(ctx, "tpl_xxxxxxxxx", &bannerify.CreateStoredImageOptions{
+	Format:  "jpeg",
+	Quality: ptr(80),
+})
+if err == nil {
+	fmt.Println(stored.URL)
+}
+
+// Save to your own S3-compatible bucket (Scale and Enterprise plans)
+pdf, err := client.CreateStoredPDF(ctx, "tpl_xxxxxxxxx", &bannerify.CreateStoredPDFOptions{
+	S3Config: &bannerify.S3Config{
+		EndPoint:  "s3.amazonaws.com",
+		Region:    "us-east-1",
+		Bucket:    "my-bucket",
+		AccessKey: os.Getenv("S3_ACCESS_KEY"),
+		SecretKey: os.Getenv("S3_SECRET_KEY"),
+	},
+})
+```
+
+### Templates and Workspace
+
+```go
+info, err := client.GetInfo(ctx) // info.ID, info.Name: a check that the key works
+
+templates, err := client.ListTemplates(ctx, &bannerify.ListTemplatesOptions{IncludeLayers: ptr(true)})
+
+template, err := client.GetTemplate(ctx, "tpl_xxxxxxxxx")
+if err == nil {
+	for _, layer := range template.Layers {
+		fmt.Println(layer.Name, layer.Type) // the Name of a Modification
+	}
+}
+```
+
+### Table Columns
+
+`Columns` takes column names. `TableColumns` takes a header, alignment, and width for each column, and is sent instead when set.
+
+```go
+table := bannerify.Modification{
+	Name: "items",
+	TableColumns: []bannerify.TableColumn{
+		{Key: "item", Header: "Item"},
+		{Key: "total", Header: "Total", Align: "right", Width: 120},
+	},
+	Rows: &[]any{map[string]any{"item": "Seat", "total": "$9"}},
+}
+```
+
 ### Generating Signed URLs
 
 ```go
@@ -194,7 +249,7 @@ if result.Error != nil {
 
 When the API answers with an error, `result.Error` holds the `code`, `message`, `docs`, and `requestId` of its error object. Send the request id when you report a problem. `*ErrorResponse` also implements `error`, so `fmt.Println(result.Error)` prints `BAD_REQUEST: Invalid api key (request req:abc123)`.
 
-The SDK creates a few errors itself: `INVALID_FORMAT`, `JSON_ERROR`, `REQUEST_ERROR`, `READ_ERROR`, and `HTTP_ERROR` for a failed connection or for a response that holds no API error.
+The methods that return `(value, error)` give the same `*ErrorResponse` as their error. The SDK creates a few errors itself: `INVALID_FORMAT`, `JSON_ERROR`, `REQUEST_ERROR`, `READ_ERROR`, and `HTTP_ERROR` for a failed connection or for a response that holds no API error.
 
 ### Custom Configuration
 
@@ -223,6 +278,21 @@ func (c *Client) CreateImage(ctx context.Context, templateID string, opts *Creat
 
 ```go
 func (c *Client) CreatePDF(ctx context.Context, templateID string, modifications []Modification) *Response
+```
+
+### CreateStoredImage, CreateStoredPDF
+
+```go
+func (c *Client) CreateStoredImage(ctx context.Context, templateID string, opts *CreateStoredImageOptions) (*CreateStoredImageResponse, error)
+func (c *Client) CreateStoredPDF(ctx context.Context, templateID string, opts *CreateStoredPDFOptions) (*CreateStoredPDFResponse, error)
+```
+
+### GetInfo, ListTemplates, GetTemplate
+
+```go
+func (c *Client) GetInfo(ctx context.Context) (*GetInfoResponse, error)
+func (c *Client) ListTemplates(ctx context.Context, opts *ListTemplatesOptions) ([]any, error)
+func (c *Client) GetTemplate(ctx context.Context, id string) (*GetTemplateResponse, error)
 ```
 
 ### RenderVideo
@@ -320,6 +390,8 @@ for _, recipient := range recipients {
 ```
 
 ## Development
+
+`types_gen.go` and `client_gen.go` come from the OpenAPI spec of the API. Do not edit them: in the Bannerify repository, `bun run sdks:generate` writes them.
 
 ```bash
 # Run tests

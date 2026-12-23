@@ -14,7 +14,9 @@ import (
 	"iter"
 	"net/http"
 	"net/url"
+	"slices"
 	"sort"
+	"strconv"
 	"strings"
 	"time"
 )
@@ -24,12 +26,6 @@ const (
 	userAgent      = "bannerify-go/0.1.0"
 	docsURL        = "https://bannerify.co/docs"
 )
-
-var supportedFormats = map[string]struct{}{
-	"png":  {},
-	"jpeg": {},
-	"webp": {},
-}
 
 // Client is the Bannerify API client
 type Client struct {
@@ -102,41 +98,9 @@ func (e *ErrorResponse) Error() string {
 	return fmt.Sprintf("%s: %s (request %s)", e.Code, e.Message, e.RequestID)
 }
 
-// CreateImageOptions contains options for creating an image
-type CreateImageOptions struct {
-	Modifications []Modification
-	Format        string // "png", "jpeg", or "webp"
-}
-
-// CreateImage generates an image from a template
-func (c *Client) CreateImage(ctx context.Context, templateID string, opts *CreateImageOptions) *Response {
-	if opts == nil {
-		opts = &CreateImageOptions{}
-	}
-
-	format, err := normalizeFormat(opts.Format)
-	if err != nil {
-		return sdkError("INVALID_FORMAT", err.Error())
-	}
-
-	return c.post(ctx, "/templates/createImage", map[string]interface{}{
-		"apiKey":        c.apiKey,
-		"templateId":    templateID,
-		"modifications": opts.Modifications,
-		"format":        format,
-	})
-}
-
-// CreatePDF generates a PDF from a template
-func (c *Client) CreatePDF(ctx context.Context, templateID string, modifications []Modification) *Response {
-	return c.post(ctx, "/templates/createPdf", map[string]interface{}{
-		"apiKey":        c.apiKey,
-		"templateId":    templateID,
-		"modifications": modifications,
-	})
-}
-
-// GenerateImageSignedURL generates a signed URL for on-demand image generation
+// GenerateImageSignedURL generates a signed URL for on-demand image generation,
+// without a request. It does not send S3Config, which only the stored endpoints
+// use.
 func (c *Client) GenerateImageSignedURL(templateID string, opts *CreateImageOptions) (string, error) {
 	if opts == nil {
 		opts = &CreateImageOptions{}
@@ -145,11 +109,14 @@ func (c *Client) GenerateImageSignedURL(templateID string, opts *CreateImageOpti
 	params := map[string]string{}
 
 	if opts.Format != "" {
-		format, err := normalizeFormat(opts.Format)
-		if err != nil {
+		if err := checkEnum("format", opts.Format, createImageFormats); err != nil {
 			return "", err
 		}
-		params["format"] = format
+		params["format"] = opts.Format
+	}
+
+	if opts.Quality != nil {
+		params["quality"] = strconv.Itoa(*opts.Quality)
 	}
 
 	if len(opts.Modifications) > 0 {
@@ -236,17 +203,6 @@ type RenderVideoEvent struct {
 	Error       *ErrorResponse `json:"error,omitempty"`
 }
 
-// Video is a video of RenderVideo, read again with GetVideo. Status is
-// "queued", "rendering", "done" or "failed".
-type Video struct {
-	ID     string `json:"id"`
-	Status string `json:"status"`
-	// URL of the MP4, once the video is done.
-	URL string `json:"url,omitempty"`
-	// Error tells why the video failed.
-	Error string `json:"error,omitempty"`
-}
-
 // reconnectDelays are the waits before each new read of a video whose stream
 // dropped.
 var reconnectDelays = []time.Duration{time.Second, 2 * time.Second, 4 * time.Second, 8 * time.Second}
@@ -297,31 +253,13 @@ func (c *Client) CreateVideo(ctx context.Context, templateID string, modificatio
 	if modifications == nil {
 		modifications = []Modification{}
 	}
-	body, err := json.Marshal(map[string]interface{}{
+	query := url.Values{"wait": {"false"}}
+	body := map[string]any{
 		"apiKey":        c.apiKey,
 		"templateId":    templateID,
 		"modifications": modifications,
-	})
-	if err != nil {
-		return nil, sdkError("JSON_ERROR", err.Error()).Error
 	}
-
-	req, err := http.NewRequestWithContext(ctx, http.MethodPost, c.baseURL+"/templates/renderVideo?wait=false", bytes.NewReader(body))
-	if err != nil {
-		return nil, sdkError("REQUEST_ERROR", err.Error()).Error
-	}
-	req.Header.Set("Content-Type", "application/json")
-
-	response := c.do(req)
-	if response.Error != nil {
-		return nil, response.Error
-	}
-
-	var created CreatedVideo
-	if err := json.Unmarshal(response.Result, &created); err != nil {
-		return nil, sdkError("JSON_ERROR", err.Error()).Error
-	}
-	return &created, nil
+	return decode[*CreatedVideo](c.send(ctx, http.MethodPost, "/templates/renderVideo", query, body))
 }
 
 // WatchVideo streams the events of the video id again, from its latest one, as
@@ -330,26 +268,6 @@ func (c *Client) WatchVideo(ctx context.Context, id string) iter.Seq[RenderVideo
 	return func(yield func(RenderVideoEvent) bool) {
 		c.followVideo(ctx, id, nil, yield)
 	}
-}
-
-// GetVideo reads the status of the video id, and its URL once it is done. The
-// error is an *ErrorResponse.
-func (c *Client) GetVideo(ctx context.Context, id string) (*Video, error) {
-	req, err := c.videoRequest(ctx, id, false)
-	if err != nil {
-		return nil, sdkError("REQUEST_ERROR", err.Error()).Error
-	}
-
-	response := c.do(req)
-	if response.Error != nil {
-		return nil, response.Error
-	}
-
-	var video Video
-	if err := json.Unmarshal(response.Result, &video); err != nil {
-		return nil, sdkError("JSON_ERROR", err.Error()).Error
-	}
-	return &video, nil
 }
 
 // followVideo yields the events of a video until "done" or "error". The first
@@ -363,7 +281,7 @@ func (c *Client) followVideo(ctx context.Context, id string, render func() (*htt
 		if render != nil {
 			req, err = render()
 		} else {
-			req, err = c.videoRequest(ctx, id, true)
+			req, err = c.videoStreamRequest(ctx, id)
 		}
 		if err != nil {
 			yield(RenderVideoEvent{Type: "error", Error: sdkError("REQUEST_ERROR", err.Error()).Error})
@@ -450,13 +368,9 @@ func (c *Client) streamVideoEvents(req *http.Request, retryServerErrors bool, id
 	return false
 }
 
-// videoRequest builds the request that reads the video id, or streams its
-// events.
-func (c *Client) videoRequest(ctx context.Context, id string, stream bool) (*http.Request, error) {
-	query := url.Values{"apiKey": {c.apiKey}}
-	if stream {
-		query.Set("stream", "true")
-	}
+// videoStreamRequest builds the request that streams the events of the video id.
+func (c *Client) videoStreamRequest(ctx context.Context, id string) (*http.Request, error) {
+	query := url.Values{"apiKey": {c.apiKey}, "stream": {"true"}}
 	return http.NewRequestWithContext(ctx, http.MethodGet, c.baseURL+"/videos/"+url.PathEscape(id)+"?"+query.Encode(), nil)
 }
 
@@ -474,21 +388,45 @@ func (c *Client) RenderAndWaitVideo(ctx context.Context, templateID string, modi
 	return "", sdkError("STREAM_ENDED", "the render ended before the video was done").Error
 }
 
-// post sends a JSON request. A 200 response gives its body in Result. Any other
-// outcome gives an Error.
-func (c *Client) post(ctx context.Context, path string, payload map[string]interface{}) *Response {
-	body, err := json.Marshal(payload)
-	if err != nil {
-		return sdkError("JSON_ERROR", err.Error())
+// send is the request of every method that does not stream. body, when not nil,
+// is sent as JSON.
+func (c *Client) send(ctx context.Context, method, path string, query url.Values, body any) *Response {
+	var reader io.Reader
+	if body != nil {
+		encoded, err := json.Marshal(body)
+		if err != nil {
+			return sdkError("JSON_ERROR", err.Error())
+		}
+		reader = bytes.NewReader(encoded)
 	}
 
-	req, err := http.NewRequestWithContext(ctx, http.MethodPost, c.baseURL+path, bytes.NewReader(body))
+	target := c.baseURL + path
+	if len(query) > 0 {
+		target += "?" + query.Encode()
+	}
+
+	req, err := http.NewRequestWithContext(ctx, method, target, reader)
 	if err != nil {
 		return sdkError("REQUEST_ERROR", err.Error())
 	}
-	req.Header.Set("Content-Type", "application/json")
+	if body != nil {
+		req.Header.Set("Content-Type", "application/json")
+	}
 
 	return c.do(req)
+}
+
+// decode reads the JSON result of a response. The error is an *ErrorResponse.
+func decode[T any](response *Response) (T, error) {
+	var value T
+	if response.Error != nil {
+		return value, response.Error
+	}
+	if err := json.Unmarshal(response.Result, &value); err != nil {
+		var zero T
+		return zero, sdkError("JSON_ERROR", err.Error()).Error
+	}
+	return value, nil
 }
 
 // do sends a request. A 200 response gives its body in Result. Any other
@@ -541,14 +479,12 @@ func sdkError(code, message string) *Response {
 	return &Response{Error: &ErrorResponse{Code: code, Message: message, Docs: docsURL}}
 }
 
-func normalizeFormat(format string) (string, error) {
-	if format == "" {
-		return "png", nil
+// checkEnum refuses a value that the API does not take, before a request.
+func checkEnum(field, value string, valid []string) error {
+	if slices.Contains(valid, value) {
+		return nil
 	}
-	if _, ok := supportedFormats[format]; ok {
-		return format, nil
-	}
-	return "", fmt.Errorf("unsupported format %q. Valid formats: png, jpeg, webp", format)
+	return fmt.Errorf("unsupported %s %q. Valid %ss: %s", field, value, field, strings.Join(valid, ", "))
 }
 
 // encodeQuery joins the parameters sorted by name, each key and value encoded

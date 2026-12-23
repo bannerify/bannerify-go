@@ -223,7 +223,7 @@ func TestCreateImageSendsNoThumbnail(t *testing.T) {
 		keys = append(keys, key)
 	}
 	sort.Strings(keys)
-	if got := strings.Join(keys, ","); got != "apiKey,format,modifications,templateId" {
+	if got := strings.Join(keys, ","); got != "apiKey,format,templateId" {
 		t.Errorf("request fields = %s", got)
 	}
 }
@@ -489,5 +489,156 @@ func TestRenderAndWaitVideoReturnsTheURLOrTheError(t *testing.T) {
 	var apiError *ErrorResponse
 	if !errors.As(err, &apiError) || apiError.Message != "Could not download a clip." {
 		t.Errorf("err = %v", err)
+	}
+}
+
+// recorded is what the server got from one call.
+type recorded struct {
+	method, path, query, body string
+}
+
+func recordingClient(t *testing.T, got *recorded, answer string) *Client {
+	t.Helper()
+
+	return newTestClient(t, func(w http.ResponseWriter, r *http.Request) {
+		raw, _ := io.ReadAll(r.Body)
+		*got = recorded{r.Method, r.URL.EscapedPath(), r.URL.RawQuery, string(raw)}
+		_, _ = w.Write([]byte(answer))
+	})
+}
+
+func ptr[T any](value T) *T { return &value }
+
+func TestCreateStoredImageSendsEveryOptionWithItsWireName(t *testing.T) {
+	var got recorded
+	client := recordingClient(t, &got, `{"url":"https://images.bannerify.co/files/a.png"}`)
+
+	stored, err := client.CreateStoredImage(context.Background(), "tpl_x", &CreateStoredImageOptions{
+		Format:  "webp",
+		Quality: ptr(80),
+		S3Config: &S3Config{
+			EndPoint:  "s3.example.test",
+			Port:      ptr(9000.0),
+			UseSSL:    ptr(false),
+			Region:    "auto",
+			Bucket:    "b",
+			PathStyle: ptr(false),
+			AccessKey: "a",
+			SecretKey: "s",
+			CustomURL: "https://cdn.example.test/{key}",
+		},
+		Modifications: []Modification{{Name: "title", Visible: ptr(false)}},
+	})
+
+	if err != nil || stored.URL != "https://images.bannerify.co/files/a.png" {
+		t.Fatalf("stored = %+v, err = %v", stored, err)
+	}
+	want := `{"apiKey":"test-key","format":"webp","modifications":[{"name":"title","visible":false}],"quality":80,` +
+		`"s3Config":{"endPoint":"s3.example.test","port":9000,"useSSL":false,"region":"auto","bucket":"b",` +
+		`"pathStyle":false,"accessKey":"a","secretKey":"s","customUrl":"https://cdn.example.test/{key}"},"templateId":"tpl_x"}`
+	if got != (recorded{"POST", "/templates/createStoredImage", "", want}) {
+		t.Errorf("request = %+v", got)
+	}
+}
+
+func TestCreatePDFAndCreateStoredPDFSendOnlyWhatIsSet(t *testing.T) {
+	var got recorded
+	client := recordingClient(t, &got, `{"url":"https://images.bannerify.co/files/a.pdf"}`)
+	body := `{"apiKey":"test-key","templateId":"tpl_x"}`
+
+	if response := client.CreatePDF(context.Background(), "tpl_x", nil); response.Error != nil {
+		t.Fatal(response.Error)
+	}
+	if got != (recorded{"POST", "/templates/createPdf", "", body}) {
+		t.Errorf("request = %+v", got)
+	}
+
+	stored, err := client.CreateStoredPDF(context.Background(), "tpl_x", nil)
+	if err != nil || stored.URL != "https://images.bannerify.co/files/a.pdf" {
+		t.Errorf("stored = %+v, err = %v", stored, err)
+	}
+	if got != (recorded{"POST", "/templates/createStoredPdf", "", body}) {
+		t.Errorf("request = %+v", got)
+	}
+}
+
+func TestGetInfoAndGetTemplateReadTheAnswer(t *testing.T) {
+	var got recorded
+	client := recordingClient(t, &got, `{"id":"tpl_x","name":"Card","createdAt":"2026-01-01T00:00:00Z","layers":[{"id":"l","name":"Title","type":"text","suggestInput":"text","isField":true}]}`)
+
+	info, err := client.GetInfo(context.Background())
+	if err != nil || info.Name != "Card" || info.CreatedAt != "2026-01-01T00:00:00Z" {
+		t.Errorf("info = %+v, err = %v", info, err)
+	}
+	if got != (recorded{"GET", "/info", "apiKey=test-key", ""}) {
+		t.Errorf("request = %+v", got)
+	}
+
+	template, err := client.GetTemplate(context.Background(), "a/b")
+	if err != nil || len(template.Layers) != 1 || *template.Layers[0].SuggestInput != "text" || !template.Layers[0].IsField {
+		t.Errorf("template = %+v, err = %v", template, err)
+	}
+	if got != (recorded{"GET", "/templates/a%2Fb", "apiKey=test-key", ""}) {
+		t.Errorf("request = %+v", got)
+	}
+}
+
+func TestListTemplatesSendsItsOptionsInTheQuery(t *testing.T) {
+	var got recorded
+	client := recordingClient(t, &got, `[{"id":"tpl_x","name":"Card"}]`)
+
+	templates, err := client.ListTemplates(context.Background(), &ListTemplatesOptions{IncludeLayers: ptr(true), EmbedUserID: "user 1"})
+	if err != nil || len(templates) != 1 {
+		t.Errorf("templates = %+v, err = %v", templates, err)
+	}
+	if got != (recorded{"GET", "/templates", "apiKey=test-key&embedUserId=user+1&includeLayers=true", ""}) {
+		t.Errorf("request = %+v", got)
+	}
+}
+
+func TestMethodsWithAJSONAnswerReturnTheAPIError(t *testing.T) {
+	client := newTestClient(t, func(w http.ResponseWriter, r *http.Request) {
+		w.WriteHeader(http.StatusBadRequest)
+		_, _ = w.Write([]byte(badRequestBody))
+	})
+	ctx := context.Background()
+
+	_, infoErr := client.GetInfo(ctx)
+	_, listErr := client.ListTemplates(ctx, nil)
+	_, storedErr := client.CreateStoredImage(ctx, "tpl_x", nil)
+	_, formatErr := client.CreateStoredImage(ctx, "tpl_x", &CreateStoredImageOptions{Format: "gif"})
+
+	for want, errs := range map[string][]error{
+		"BAD_REQUEST":    {infoErr, listErr, storedErr},
+		"INVALID_FORMAT": {formatErr},
+	} {
+		for _, err := range errs {
+			var apiError *ErrorResponse
+			if !errors.As(err, &apiError) || apiError.Code != want {
+				t.Errorf("err = %v, want %s", err, want)
+			}
+		}
+	}
+}
+
+func TestModificationSendsTableColumnsAsColumns(t *testing.T) {
+	for want, modification := range map[string]Modification{
+		`{"name":"t","columns":["Item"]}`: {Name: "t", Columns: &[]string{"Item"}},
+		`{"name":"t","columns":[{"key":"qty","header":"Qty","align":"right","width":80}]}`: {
+			Name:         "t",
+			TableColumns: []TableColumn{{Key: "qty", Header: "Qty", Align: "right", Width: 80}},
+		},
+	} {
+		got, err := json.Marshal(modification)
+		if err != nil || string(got) != want {
+			t.Errorf("json = %s, err = %v, want %s", got, err, want)
+		}
+	}
+}
+
+func TestGenerateImageSignedURLSendsTheQuality(t *testing.T) {
+	signedURL, err := NewClient("test-key").GenerateImageSignedURL("tpl_x", &CreateImageOptions{Quality: ptr(80)})
+	if err != nil || queryPair(signedURL, "quality") != "quality=80" {
+		t.Errorf("url = %s, err = %v", signedURL, err)
 	}
 }

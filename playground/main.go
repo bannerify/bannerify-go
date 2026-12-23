@@ -176,4 +176,3 @@ func loadEnv(filepath string) error {
 
 	return scanner.Err()
 }
-
