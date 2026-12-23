@@ -9,6 +9,7 @@ import (
 	"crypto/sha256"
 	"encoding/hex"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"io"
 	"iter"
@@ -284,7 +285,7 @@ func (c *Client) followVideo(ctx context.Context, id string, render func() (*htt
 			req, err = c.videoStreamRequest(ctx, id)
 		}
 		if err != nil {
-			yield(RenderVideoEvent{Type: "error", Error: sdkError("REQUEST_ERROR", err.Error()).Error})
+			yield(RenderVideoEvent{Type: "error", Error: sdkError("REQUEST_ERROR", withoutURL(err).Error()).Error})
 			return
 		}
 
@@ -292,7 +293,7 @@ func (c *Client) followVideo(ctx context.Context, id string, render func() (*htt
 			return
 		}
 		if err := ctx.Err(); err != nil {
-			yield(RenderVideoEvent{Type: "error", Error: sdkError("HTTP_ERROR", err.Error()).Error})
+			yield(RenderVideoEvent{Type: "error", Error: sdkError("HTTP_ERROR", withoutURL(err).Error()).Error})
 			return
 		}
 		if id == "" || attempt == len(reconnectDelays) {
@@ -407,7 +408,7 @@ func (c *Client) send(ctx context.Context, method, path string, query url.Values
 
 	req, err := http.NewRequestWithContext(ctx, method, target, reader)
 	if err != nil {
-		return sdkError("REQUEST_ERROR", err.Error())
+		return sdkError("REQUEST_ERROR", withoutURL(err).Error())
 	}
 	if body != nil {
 		req.Header.Set("Content-Type", "application/json")
@@ -437,13 +438,13 @@ func (c *Client) do(req *http.Request) *Response {
 
 	resp, err := c.httpClient.Do(req)
 	if err != nil {
-		return sdkError("HTTP_ERROR", err.Error())
+		return sdkError("HTTP_ERROR", withoutURL(err).Error())
 	}
 	defer resp.Body.Close()
 
 	result, err := io.ReadAll(resp.Body)
 	if err != nil {
-		return sdkError("READ_ERROR", err.Error())
+		return sdkError("READ_ERROR", withoutURL(err).Error())
 	}
 
 	if resp.StatusCode < 200 || resp.StatusCode >= 300 {
@@ -473,6 +474,16 @@ func parseAPIError(status int, body []byte) *ErrorResponse {
 		Message: fmt.Sprintf("HTTP %d: %s", status, snippet),
 		Docs:    docsURL,
 	}
+}
+
+// withoutURL drops the URL that net/http puts in its errors, because its query
+// holds the API key.
+func withoutURL(err error) error {
+	var urlError *url.Error
+	if errors.As(err, &urlError) {
+		return urlError.Err
+	}
+	return err
 }
 
 func sdkError(code, message string) *Response {
