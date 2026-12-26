@@ -2,6 +2,14 @@
 
 package bannerify
 
+type Caption struct {
+	// When it comes in, in seconds
+	Start float64 `json:"start"`
+	// When it goes out, in seconds
+	End  float64 `json:"end"`
+	Text string  `json:"text"`
+}
+
 // createImageFormats are the values of format that CreateImage takes.
 var createImageFormats = []string{"png", "jpeg", "webp"}
 
@@ -174,6 +182,10 @@ type Modification struct {
 	Qrcode *string `json:"qrcode,omitempty"`
 	// Show or hide the layer. It works on every layer type.
 	Visible *bool `json:"visible,omitempty"`
+	// The captions that a text layer shows in a video, in place of its text. Each
+	// one has the look and the animations of the layer. An image template ignores
+	// it.
+	Captions *[]Caption `json:"captions,omitempty"`
 	// The rating of a star layer. 0 shows no star.
 	Star *float32 `json:"star,omitempty"`
 	// The rows of a data layer. A table takes row objects keyed by the column
