@@ -156,15 +156,16 @@ func (c *Client) GenerateImageSignedURL(templateID string, opts *ImageSignedURLO
 // VideoSignedURLOptions are the options of GenerateVideoSignedURL.
 type VideoSignedURLOptions struct {
 	Modifications []Modification
-	// Format is "m3u8" (the default), the video link, or "mp4", the MP4 file.
+	// Format is "mp4" (the default), which plays in any <video> tag, or "m3u8",
+	// the same video as an HLS playlist.
 	Format  string
 	NoCache bool
 }
 
 // GenerateVideoSignedURL generates a signed URL of a video template, without a
-// request. With "m3u8" (the default) it is the video link, an HLS playlist that
-// starts to play while the video renders. With "mp4" it redirects to the MP4
-// once it rendered, for videos of up to 15 seconds.
+// request. With "mp4" (the default) it is the video link, an MP4 that starts to
+// play while the video renders, in the <video> tag of every browser. With "m3u8"
+// it is the same video as an HLS playlist.
 func (c *Client) GenerateVideoSignedURL(templateID string, opts *VideoSignedURLOptions) (string, error) {
 	if opts == nil {
 		opts = &VideoSignedURLOptions{}
