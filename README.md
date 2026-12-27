@@ -279,7 +279,7 @@ func NewClient(apiKey string, opts ...Option) *Client
 | `CreateStoredPDF(ctx context.Context, templateID string, opts *CreateStoredPDFOptions)` | Render a template as a PDF, save the file, and return its URL. | `(*CreateStoredPDFResponse, error)` |
 | `GetInfo(ctx context.Context)` | Return the id, name, and creation date of the workspace that owns the API key. | `(*GetInfoResponse, error)` |
 | `GetTemplate(ctx context.Context, id string)` | Return one template with its layers. | `(*GetTemplateResponse, error)` |
-| `GetVideo(ctx context.Context, id string)` | Beta. Read a video of `POST /v1/templates/renderVideo` by its id: its status, and its URL once it is done. | `(*Video, error)` |
+| `GetVideo(ctx context.Context, id string)` | Read a video of `POST /v1/templates/renderVideo` by its id: its status, and its URL once it is done. | `(*Video, error)` |
 | `ListTemplates(ctx context.Context, opts *ListTemplatesOptions)` | List the templates of the workspace that owns the API key. | `([]ListTemplatesItem, error)` |
 <!-- methods:end -->
 

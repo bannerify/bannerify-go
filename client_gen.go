@@ -122,10 +122,10 @@ func (c *Client) GetTemplate(ctx context.Context, id string) (*GetTemplateRespon
 
 // GetVideo calls GET /v1/videos/{id}.
 //
-// Beta. Read a video of `POST /v1/templates/renderVideo` by its id: its
-// status, and its URL once it is done. With `stream=true` the answer is the
-// stream of its events, from the latest one, as `renderVideo` sends them. Use
-// it to wait for a video again after the connection dropped.
+// Read a video of `POST /v1/templates/renderVideo` by its id: its status, and
+// its URL once it is done. With `stream=true` the answer is the stream of its
+// events, from the latest one, as `renderVideo` sends them. Use it to wait for
+// a video again after the connection dropped.
 func (c *Client) GetVideo(ctx context.Context, id string) (*Video, error) {
 	query := url.Values{"apiKey": {c.apiKey}}
 	return decode[*Video](c.send(ctx, http.MethodGet, "/videos/"+url.PathEscape(id), query, nil))
