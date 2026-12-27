@@ -79,7 +79,9 @@ func WithHTTPClient(httpClient *http.Client) Option {
 // Response represents an API response
 type Response struct {
 	Result []byte
-	Error  *ErrorResponse
+	// Warnings are what the render did not use of the modifications.
+	Warnings []ModificationWarning
+	Error    *ErrorResponse
 }
 
 // ErrorResponse is the error object that the API returns. The SDK also uses it
@@ -222,6 +224,8 @@ type RenderVideoEvent struct {
 	Progress    float64        `json:"progress,omitempty"`
 	URL         string         `json:"url,omitempty"`
 	Error       *ErrorResponse `json:"error,omitempty"`
+	// Warnings of "created" are what the render does not use of the modifications.
+	Warnings []ModificationWarning `json:"warnings,omitempty"`
 }
 
 // reconnectDelays are the waits before each new read of a video whose stream
@@ -264,6 +268,8 @@ type CreatedVideo struct {
 	ID string `json:"id"`
 	// Status is "queued".
 	Status string `json:"status"`
+	// Warnings are what the render does not use of the modifications.
+	Warnings []ModificationWarning `json:"warnings"`
 }
 
 // CreateVideo starts the render of a video template and returns its ID at once.
@@ -471,7 +477,13 @@ func (c *Client) do(req *http.Request) *Response {
 		return &Response{Error: parseAPIError(resp.StatusCode, result)}
 	}
 
-	return &Response{Result: result}
+	response := &Response{Result: result}
+	if warnings := resp.Header.Get("Bannerify-Warnings"); warnings != "" {
+		if err := json.Unmarshal([]byte(warnings), &response.Warnings); err != nil {
+			return sdkError("JSON_ERROR", err.Error())
+		}
+	}
+	return response
 }
 
 // parseAPIError reads the error object of an API response. A body that holds no

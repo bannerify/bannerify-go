@@ -21,10 +21,11 @@ type CreateImageOptions struct {
 	// Encoder quality for the lossy formats (jpeg, webp), 1-100. Defaults to 90.
 	// Ignored for png.
 	Quality *int `json:"quality,omitempty"`
-	// The values to change in the template, as an array of modifications. Each
-	// modification names a layer and sets one or more fields, and a layer without
-	// a modification keeps the values from the template. An object keyed by layer
-	// name and a JSON string of either shape also work. See
+	// The values to change in the template. In an object, each key is the name of
+	// a layer, and its value is the main value of the layer, or an object with
+	// several fields. In an array, each item is a modification with a name. A JSON
+	// string of either shape also works. A layer without a modification keeps the
+	// values of the template. See
 	// https://bannerify.co/docs/essentials/modifications.
 	Modifications []Modification `json:"modifications,omitempty"`
 }
@@ -40,10 +41,11 @@ type CreateStoredImageOptions struct {
 	// Encoder quality for the lossy formats (jpeg, webp), 1-100. Defaults to 90.
 	// Ignored for png.
 	Quality *int `json:"quality,omitempty"`
-	// The values to change in the template, as an array of modifications. Each
-	// modification names a layer and sets one or more fields, and a layer without
-	// a modification keeps the values from the template. An object keyed by layer
-	// name and a JSON string of either shape also work. See
+	// The values to change in the template. In an object, each key is the name of
+	// a layer, and its value is the main value of the layer, or an object with
+	// several fields. In an array, each item is a modification with a name. A JSON
+	// string of either shape also works. A layer without a modification keeps the
+	// values of the template. See
 	// https://bannerify.co/docs/essentials/modifications.
 	Modifications []Modification `json:"modifications,omitempty"`
 	// Save the file to your own S3-compatible bucket. Without it, Bannerify saves
@@ -56,14 +58,19 @@ type CreateStoredImageOptions struct {
 type CreateStoredImageResponse struct {
 	// The public URL of the generated image.
 	URL string `json:"url"`
+	// What the render did not use of the modifications, such as a layer name with
+	// a typing error. It is empty when it used all of them, and it holds 20
+	// warnings at most.
+	Warnings []ModificationWarning `json:"warnings"`
 }
 
 // CreateStoredPDFOptions are the optional values of CreateStoredPDF.
 type CreateStoredPDFOptions struct {
-	// The values to change in the template, as an array of modifications. Each
-	// modification names a layer and sets one or more fields, and a layer without
-	// a modification keeps the values from the template. An object keyed by layer
-	// name and a JSON string of either shape also work. See
+	// The values to change in the template. In an object, each key is the name of
+	// a layer, and its value is the main value of the layer, or an object with
+	// several fields. In an array, each item is a modification with a name. A JSON
+	// string of either shape also works. A layer without a modification keeps the
+	// values of the template. See
 	// https://bannerify.co/docs/essentials/modifications.
 	Modifications []Modification `json:"modifications,omitempty"`
 	// Save the generated file to your own S3-compatible bucket instead of
@@ -75,6 +82,10 @@ type CreateStoredPDFOptions struct {
 type CreateStoredPDFResponse struct {
 	// The public URL of the generated PDF.
 	URL string `json:"url"`
+	// What the render did not use of the modifications, such as a layer name with
+	// a typing error. It is empty when it used all of them, and it holds 20
+	// warnings at most.
+	Warnings []ModificationWarning `json:"warnings"`
 }
 
 // GetInfoResponse: The workspace of the API key.
@@ -98,15 +109,19 @@ type GetTemplateResponse struct {
 }
 
 type GetTemplateResponseLayer struct {
-	// The name of the layer
-	Name string `json:"name"`
 	// The id of the layer
 	ID string `json:"id"`
+	// The name of the layer
+	Name string `json:"name"`
 	// The type of the layer
 	Type string `json:"type"`
-	// The modification field that fits the layer: text for a text layer, src for
-	// an image layer, and null for any other type.
-	SuggestInput *string `json:"suggestInput"`
+	// The fields of a modification that change the layer. The first one is the
+	// main field, which value sets.
+	Fields []string `json:"fields"`
+	// The value of the main field in the template, such as the text of a text
+	// layer. It is null when the layer has none, and for an image that is a data
+	// URL.
+	Value any `json:"value"`
 	// Whether the layer is meant to change from one render to the next. Texts,
 	// images and codes are fields unless someone turned that off in the editor,
 	// and decorative shapes are not. A request can still change a layer that is
@@ -130,11 +145,17 @@ type ListTemplatesItemLayer struct {
 	Name string `json:"name"`
 	// The type of the layer
 	Type string `json:"type"`
-	// The modification field that fits the layer: text for a text layer, src for
-	// an image layer, and null for any other type.
-	SuggestInput *string `json:"suggestInput"`
-	// Whether the layer is meant to change from one render to the next. See the
-	// layers of GET /v1/templates/{id}.
+	// The fields of a modification that change the layer. The first one is the
+	// main field, which value sets.
+	Fields []string `json:"fields"`
+	// The value of the main field in the template, such as the text of a text
+	// layer. It is null when the layer has none, and for an image that is a data
+	// URL.
+	Value any `json:"value"`
+	// Whether the layer is meant to change from one render to the next. Texts,
+	// images and codes are fields unless someone turned that off in the editor,
+	// and decorative shapes are not. A request can still change a layer that is
+	// not a field.
 	IsField bool `json:"isField"`
 }
 
@@ -149,11 +170,15 @@ type ListTemplatesOptions struct {
 }
 
 // Modification: A change to one layer of the template for one render. A field
-// that does not fit the layer is ignored.
+// that does not fit the layer changes nothing, and the answer has a warning.
 type Modification struct {
-	// The name of the layer to change. The match is exact and case-sensitive, and
-	// a name that no layer has is ignored.
+	// The name of the layer to change. The match is exact and case-sensitive. A
+	// name that no layer has changes nothing, and the answer has a warning.
 	Name string `json:"name"`
+	// The main value of the layer, whatever its type: the text of a text layer,
+	// the URL of an image layer, the content of a QR code, the rows of a table,
+	// and so on. A boolean shows or hides the layer.
+	Value any `json:"value,omitempty"`
 	// The color of a text, link, icon or star layer, for example #ff5733. Other
 	// layers ignore it.
 	Color *string `json:"color,omitempty"`
@@ -205,6 +230,18 @@ type Modification struct {
 	// a rating pill. The properties panel of the layer lists its fields. A key
 	// that the component does not have is ignored.
 	Values *map[string]any `json:"values,omitempty"`
+}
+
+type ModificationWarning struct {
+	// LAYER_NOT_FOUND: no layer of the template has the name. FIELD_IGNORED: the
+	// layer does not use the field, or its value does not fit.
+	Code string `json:"code"`
+	// The name of the modification.
+	Name string `json:"name"`
+	// The field that the render did not use.
+	Field *string `json:"field,omitempty"`
+	// What to change in the request.
+	Message string `json:"message"`
 }
 
 type S3Config struct {

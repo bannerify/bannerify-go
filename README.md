@@ -49,7 +49,11 @@ func main() {
 }
 ```
 
-Every `Modification` field except `Name` is a pointer, so the examples below build them with the `ptr` helper from this program.
+Every `Modification` field except `Name` and `Value` is a pointer, so the examples below build them with the `ptr` helper from this program.
+
+`Value` sets the main value of a layer, whatever its type: `{Name: "photo", Value: "https://example.com/photo.png"}`.
+
+`result.Warnings` has what the render did not use of the modifications, for example a layer name that the template does not have.
 
 ## Features
 
@@ -278,7 +282,7 @@ func NewClient(apiKey string, opts ...Option) *Client
 | `CreateStoredImage(ctx context.Context, templateID string, opts *CreateStoredImageOptions)` | Render a template as an image, save the file, and return its URL. | `(*CreateStoredImageResponse, error)` |
 | `CreateStoredPDF(ctx context.Context, templateID string, opts *CreateStoredPDFOptions)` | Render a template as a PDF, save the file, and return its URL. | `(*CreateStoredPDFResponse, error)` |
 | `GetInfo(ctx context.Context)` | Return the id, name, and creation date of the workspace that owns the API key. | `(*GetInfoResponse, error)` |
-| `GetTemplate(ctx context.Context, id string)` | Return one template with its layers. | `(*GetTemplateResponse, error)` |
+| `GetTemplate(ctx context.Context, id string)` | Return one template with its layers: the name, the fields that a modification can change, and the value of each. | `(*GetTemplateResponse, error)` |
 | `GetVideo(ctx context.Context, id string)` | Read a video of `POST /v1/templates/renderVideo` by its id: its status, and its URL once it is done. | `(*Video, error)` |
 | `ListTemplates(ctx context.Context, opts *ListTemplatesOptions)` | List the templates of the workspace that owns the API key. | `([]ListTemplatesItem, error)` |
 <!-- methods:end -->

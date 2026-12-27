@@ -113,8 +113,8 @@ func (c *Client) GetInfo(ctx context.Context) (*GetInfoResponse, error) {
 
 // GetTemplate calls GET /v1/templates/{id}.
 //
-// Return one template with its layers. Use the layer names as the name of a
-// modification.
+// Return one template with its layers: the name, the fields that a
+// modification can change, and the value of each.
 func (c *Client) GetTemplate(ctx context.Context, id string) (*GetTemplateResponse, error) {
 	query := url.Values{"apiKey": {c.apiKey}}
 	return decode[*GetTemplateResponse](c.send(ctx, http.MethodGet, "/templates/"+url.PathEscape(id), query, nil))
@@ -134,7 +134,8 @@ func (c *Client) GetVideo(ctx context.Context, id string) (*Video, error) {
 // ListTemplates calls GET /v1/templates.
 //
 // List the templates of the workspace that owns the API key. Add includeLayers
-// to get the layers of each template, with the names that modifications use.
+// to get the layers of each template, with the fields that a modification can
+// change and their values.
 func (c *Client) ListTemplates(ctx context.Context, opts *ListTemplatesOptions) ([]ListTemplatesItem, error) {
 	if opts == nil {
 		opts = &ListTemplatesOptions{}

@@ -11,6 +11,7 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"os"
+	"reflect"
 	"sort"
 	"strings"
 	"testing"
@@ -236,6 +237,20 @@ func TestCreateImageSendsNoThumbnail(t *testing.T) {
 	}
 }
 
+func TestCreateImageReturnsTheWarnings(t *testing.T) {
+	client := newTestClient(t, func(w http.ResponseWriter, r *http.Request) {
+		w.Header().Set("Bannerify-Warnings", `[{"code":"LAYER_NOT_FOUND","name":"Ti\u00eau","message":"No layer"}]`)
+		_, _ = w.Write([]byte("image"))
+	})
+
+	response := client.CreateImage(context.Background(), "tpl_x", nil)
+
+	want := []ModificationWarning{{Code: "LAYER_NOT_FOUND", Name: "Tiêu", Message: "No layer"}}
+	if response.Error != nil || !reflect.DeepEqual(response.Warnings, want) {
+		t.Errorf("response = %+v", response)
+	}
+}
+
 const badRequestBody = `{"error":{"code":"BAD_REQUEST","message":"Invalid api key","docs":"https://bannerify.co/docs/api-reference/errors/code/BAD_REQUEST","requestId":"req:abc123"}}`
 
 func TestRequestsReturnTheAPIError(t *testing.T) {
@@ -345,7 +360,7 @@ func TestRenderVideoStreamsTheEventsOfTheRender(t *testing.T) {
 		t.Fatalf("events = %+v", events)
 	}
 	for i := range want {
-		if events[i] != want[i] {
+		if !reflect.DeepEqual(events[i], want[i]) {
 			t.Errorf("event %d = %+v, want %+v", i, events[i], want[i])
 		}
 	}
@@ -473,7 +488,7 @@ func TestCreateVideoReturnsTheIDOfTheVideoAtOnce(t *testing.T) {
 
 	text := "Hi"
 	created, err := client.CreateVideo(context.Background(), "tpl_x", []Modification{{Name: "title", Text: &text}})
-	if err != nil || *created != (CreatedVideo{ID: "vid_1", Status: "queued"}) {
+	if err != nil || !reflect.DeepEqual(*created, CreatedVideo{ID: "vid_1", Status: "queued"}) {
 		t.Errorf("created = %+v, err = %v", created, err)
 	}
 	if requests != 1 {
@@ -572,7 +587,7 @@ func TestCreatePDFAndCreateStoredPDFSendOnlyWhatIsSet(t *testing.T) {
 
 func TestGetInfoAndGetTemplateReadTheAnswer(t *testing.T) {
 	var got recorded
-	client := recordingClient(t, &got, `{"id":"tpl_x","name":"Card","createdAt":"2026-01-01T00:00:00Z","layers":[{"id":"l","name":"Title","type":"text","suggestInput":"text","isField":true}]}`)
+	client := recordingClient(t, &got, `{"id":"tpl_x","name":"Card","createdAt":"2026-01-01T00:00:00Z","layers":[{"id":"l","name":"Title","type":"text","fields":["text","visible"],"value":"Hello","isField":true}]}`)
 
 	info, err := client.GetInfo(context.Background())
 	if err != nil || info.Name != "Card" || info.CreatedAt != "2026-01-01T00:00:00Z" {
@@ -583,7 +598,7 @@ func TestGetInfoAndGetTemplateReadTheAnswer(t *testing.T) {
 	}
 
 	template, err := client.GetTemplate(context.Background(), "a/b")
-	if err != nil || len(template.Layers) != 1 || *template.Layers[0].SuggestInput != "text" || !template.Layers[0].IsField {
+	if err != nil || len(template.Layers) != 1 || template.Layers[0].Fields[0] != "text" || template.Layers[0].Value != "Hello" || !template.Layers[0].IsField {
 		t.Errorf("template = %+v, err = %v", template, err)
 	}
 	if got != (recorded{"GET", "/templates/a%2Fb", "apiKey=test-key", ""}) {
