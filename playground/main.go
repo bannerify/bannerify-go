@@ -74,7 +74,7 @@ func main() {
 	fmt.Println("\n2️⃣ Test: Create image with type-safe modifications")
 	result = client.CreateImage(ctx, templateID, &bannerify.CreateImageOptions{
 		Modifications: []bannerify.Modification{
-			{Name: "title", Text: strPtr("Type-Safe Go"), Color: strPtr("#00ADD8")},
+			{Name: "title", Text: strPtr("Type-Safe Go"), Style: &map[string]any{"color": "#00ADD8"}},
 			{Name: "subtitle", Text: strPtr("Using typed structs"), Visible: boolPtr(true)},
 		},
 		Format: "png",

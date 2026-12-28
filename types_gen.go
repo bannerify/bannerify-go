@@ -177,18 +177,8 @@ type Modification struct {
 	Name string `json:"name"`
 	// The main value of the layer, whatever its type: the text of a text layer,
 	// the URL of an image layer, the content of a QR code, the rows of a table,
-	// and so on. A boolean shows or hides the layer.
+	// the fill color of a frame, and so on. A boolean shows or hides the layer.
 	Value any `json:"value,omitempty"`
-	// The color of a text, link, icon or star layer, for example #ff5733. Other
-	// layers ignore it.
-	Color *string `json:"color,omitempty"`
-	// The fill color of a frame, image, rectangle or oval layer, or of the box
-	// behind a text or link layer, for example #ff5733. It replaces a gradient or
-	// an image fill.
-	Background *string `json:"background,omitempty"`
-	// The font size of a text or link layer, in pixels. A layer whose text shrinks
-	// to fit starts from this size.
-	Size *float64 `json:"size,omitempty"`
 	// The icon of an icon layer: an Iconoir name such as CheckCircle, or a set and
 	// a name such as lucide:heart.
 	Icon *string `json:"icon,omitempty"`
@@ -230,9 +220,10 @@ type Modification struct {
 	// a rating pill. The properties panel of the layer lists its fields. A key
 	// that the component does not have is ignored.
 	Values *map[string]any `json:"values,omitempty"`
-	// CSS properties of a Stack, Grid, text, image, frame, link, clip, icon or
-	// star. Only supplied properties change. A null removes a property. Lengths
-	// given as numbers are in pixels.
+	// The look of a layer, as CSS properties: color, fontSize, backgroundColor and
+	// so on. A text, link, image, frame, clip, icon, star, table, Stack and Grid
+	// take it, each with the properties that show on it. Only supplied properties
+	// change. A null removes a property. Lengths given as numbers are in pixels.
 	Style *map[string]any `json:"style,omitempty"`
 	// Repeat the single design inside a Stack or Grid for each object. Keys name
 	// text, inline text and image fields in the design. Missing values keep the
