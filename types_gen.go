@@ -182,9 +182,9 @@ type Modification struct {
 	// The color of a text, link, icon or star layer, for example #ff5733. Other
 	// layers ignore it.
 	Color *string `json:"color,omitempty"`
-	// The fill color of a frame, rectangle or oval layer, or of the box behind a
-	// text or link layer, for example #ff5733. It replaces a gradient or an image
-	// fill.
+	// The fill color of a frame, image, rectangle or oval layer, or of the box
+	// behind a text or link layer, for example #ff5733. It replaces a gradient or
+	// an image fill.
 	Background *string `json:"background,omitempty"`
 	// The font size of a text or link layer, in pixels. A layer whose text shrinks
 	// to fit starts from this size.
@@ -230,6 +230,20 @@ type Modification struct {
 	// a rating pill. The properties panel of the layer lists its fields. A key
 	// that the component does not have is ignored.
 	Values *map[string]any `json:"values,omitempty"`
+	// CSS properties of a Stack, Grid, text, image, frame, link, clip, icon or
+	// star. Only supplied properties change. A null removes a property. Lengths
+	// given as numbers are in pixels.
+	Style *map[string]any `json:"style,omitempty"`
+	// Repeat the single design inside a Stack or Grid for each object. Keys name
+	// text, inline text and image fields in the design. Missing values keep the
+	// template defaults. An empty list clears the layout. A children replacement
+	// takes precedence over items.
+	Items *[]map[string]any `json:"items,omitempty"`
+	// What is in a Stack, a Grid, or a text in one of these: a text, one element,
+	// or a list of them. It replaces everything in the layer. An element is {
+	// type, props }, with the name of an HTML tag as its type and its style and
+	// children in its props, as JSON.stringify writes it from JSX.
+	Children any `json:"children,omitempty"`
 }
 
 type ModificationWarning struct {
