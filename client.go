@@ -24,7 +24,7 @@ import (
 
 const (
 	defaultBaseURL = "https://api.bannerify.co/v1"
-	userAgent      = "bannerify-go/0.6.0"
+	userAgent      = "bannerify-go/0.7.0"
 	docsURL        = "https://bannerify.co/docs"
 )
 
